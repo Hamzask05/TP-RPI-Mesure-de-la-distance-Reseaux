@@ -1,44 +1,58 @@
-# 📡 Réseau de Capteurs UDP sur Raspberry Pi (Architecture Routée)
+# Distance Sensor Network
 
-Ce projet permet de mesurer des distances à l'aide d'un capteur ultrason, de transmettre ces données via le protocole UDP à travers un réseau hybride (Ethernet + Wi-Fi Ad-Hoc), et de les afficher en temps réel sur une interface graphique.
+Three Raspberry Pi computers: one measures a distance, one passes the data on, one shows it live. A networking lab from my engineering degree.
 
-## 🏗️ Architecture du Réseau
+The full report, in French, is in this repository (PDF).
 
-Le projet utilise 3 Raspberry Pi configurés de la manière suivante (Exemple basé sur le Groupe 4) :
+## How it works
 
-* **RPi1 (Le Capteur) - `10.4.1.2` :** Connecté en Ethernet. Il lit les données du capteur de distance et les envoie en UDP.
-* **RPi3 (Le Routeur) - `10.4.1.1` & `10.4.2.1` :** Fait le pont (IP Forwarding) entre le réseau filaire Ethernet et le réseau sans-fil.
-* **RPi2 (L'Affichage) - `10.4.2.2` :** Connecté en Wi-Fi Ad-Hoc (IBSS). Il héberge un serveur UDP et une interface graphique (Tkinter) pour afficher les mesures.
+```
+Sensor (RPi 1)  --Ethernet-->  Router (RPi 3)  --ad hoc Wi-Fi-->  Display (RPi 2)
+```
 
-## 🛠️ Prérequis
+1. **Sensor:** an ultrasonic sensor sends a pulse and times its echo. The time gives the distance, which is sent over UDP about ten times per second.
+2. **Router:** forwards the packets from the wired network to the wireless one.
+3. **Display:** shows the distance in a window that turns red below 20 cm, orange up to 50 cm and green beyond.
 
-* 3 Raspberry Pi (avec Raspberry Pi OS).
-* 1 Capteur de distance à ultrasons (connecté sur les broches GPIO du RPi1).
-* 1 Câble Ethernet (entre RPi1 et RPi3).
-* Python 3 installé sur le RPi1 et le RPi2.
-* Bibliothèques Python : `RPi.GPIO` (pour le capteur), `socket`, `tkinter` (intégrée de base).
+| File | Runs on | Role |
+|---|---|---|
+| `mesure.py` | Sensor | Measures the distance and sends it |
+| `serveur_udp.py` | Display | Prints each value received, to test the network |
+| `serveur_udp_gui.py` | Display | Shows the distance in the coloured window |
 
-## 🚀 Configuration du Réseau
+## Set up the network
 
-Avant de lancer les scripts, le réseau doit être configuré manuellement. 
+The addresses below are an example. Use your own, and put the address of the display in `UDP_IP` (`mesure.py`) and `IP` (`serveur_udp_gui.py`).
 
-1. **Sur le Routeur (RPi3) :**
-   * Activer l'interface `eth0` et le Wi-Fi `wlan0` en mode Ad-Hoc.
-   * Activer le routage : `sudo sysctl -w net.ipv4.ip_forward=1`
-2. **Sur le Capteur (RPi1) :**
-   * Configurer l'IP sur `eth0`.
-   * Ajouter la route vers le routeur : `sudo ip route add default via 10.4.1.1`
-3. **Sur l'Affichage (RPi2) :**
-   * Rejoindre le Wi-Fi Ad-Hoc.
-   * Ajouter la route pour répondre : `sudo ip route add default via 10.4.2.1`
+| Computer | Example address |
+|---|---|
+| Sensor | `10.4.1.2` |
+| Router | `10.4.1.1` (Ethernet) and `10.4.2.1` (Wi-Fi) |
+| Display | `10.4.2.2` |
 
-*(Note : Sous Linux, le gestionnaire de réseau automatique peut parfois effacer ces règles, il faut alors les retaper).*
-
-## 💻 Utilisation des Scripts
-
-L'ordre de lancement est très important. Le serveur (qui écoute) doit toujours être lancé avant le client (qui envoie).
-
-### 1. Lancer le Serveur (Sur le RPi2)
-Le programme va écouter sur le port UDP `5005` (sur toutes les interfaces `0.0.0.0`) et ouvrir l'interface graphique.
 ```bash
-python3 serveur_udp.py
+# On the router: allow it to forward packets
+sudo sysctl -w net.ipv4.ip_forward=1
+
+# On the sensor
+sudo ip route add default via 10.4.1.1
+
+# On the display
+sudo ip route add default via 10.4.2.1
+```
+
+## Run it
+
+You need Python 3, `RPi.GPIO` on the sensor and `tkinter` on the display. The sensor uses GPIO pins 23 (trigger) and 24 (echo). Start the display first:
+
+```bash
+# On the display
+python3 serveur_udp_gui.py
+
+# Then on the sensor
+python3 mesure.py
+```
+
+## Author
+
+Hamza Skali, [hamzaskali.com](https://hamzaskali.com)
